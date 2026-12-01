@@ -2,7 +2,7 @@
 // Both are user gestures, so activeTab covers injection and captureVisibleTab for this tab.
 const ensure = async (tabId) => {
   const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => !!window.__yravgCap });
-  if (!result) await chrome.scripting.executeScript({ target: { tabId }, files: ['vendor/orca-format.js', 'content.js'] });
+  if (!result) await chrome.scripting.executeScript({ target: { tabId }, files: ['vendor/orca-format.js', 'feedback.js', 'content.js'] });
   return !result; // true = freshly injected (bar already visible)
 };
 const send = async (tab, msg) => {

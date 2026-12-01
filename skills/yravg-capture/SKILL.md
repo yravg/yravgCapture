@@ -16,7 +16,9 @@ Chrome extension in `extension/` (load unpacked at `chrome://extensions`). Click
 
 ## Reading a paste
 - "Attached browser context ..." = one grabbed element: URL, selector, React component, text, computed styles, HTML, DOM path. Locate the element by selector/path in source before editing.
-- "## Design Feedback" = numbered annotations; **Intent** (fix/change/question/approve) and **Feedback** are the user's request.
+- "## Design Feedback" = numbered items; **Intent** (fix/change/question/approve, or context = reference only) and **Feedback** are the user's request.
+  - `#N` inside Feedback means item N in the same paste; **Refers to** lists its label and selector. "Make this like #3" = copy item 3's look/behaviour onto this item.
+  - **Applies to N elements** = one request for every element listed under it (`#### 2a.`, `#### 2b.` ...). Make the change on each.
 - `<web-capture>[...]</web-capture>` = Robo JSON: outerHTML, computedStyles, cssRules, rect.
 
 ## Keeping up with Orca

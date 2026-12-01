@@ -13,6 +13,15 @@ Chrome extension to hand a page to an AI agent. Same moves as the **Annotate** m
 
 Right-click while grabbing opens the note box too. Esc cancels. The bar remembers your last mode.
 
+### Items, links, one comment for many elements
+- Every grab and annotation is stored (survives reload, shared across tabs). **Items** on the bar lists them: **Show** scrolls to and highlights the element, **Edit**, **Copy** one item (plus the items it refers to), **✕** delete. **Clear** deletes all after a confirm.
+- **+ Element** in the note box adds another element to the same comment, so you write it once.
+- Type `#N` to point at item N, click a `#N` chip, or click **Refer…** and pick any element: it is stored as a reference item and its `#N` goes into your text. Example: pick a button, type "make this look like ", click **Refer…**, pick the other button.
+- **Copy** writes one Markdown block: each item once, with **Refers to** (label + selector of each `#N`) and **Applies to N elements** (details per element), so the model sees the relation without guessing.
+
+## Desktop app (any Windows app)
+`desktop/` is a Tauri app with the same items, links and Markdown for native windows: Ctrl+Alt+N picks a control, Ctrl+Alt+R a region, Ctrl+Alt+I lists items. Build the installer with `cd desktop/src-tauri && cargo tauri build`; see [desktop/README.md](desktop/README.md).
+
 ## Install
 1. Clone this repo.
 2. `chrome://extensions` -> Developer mode -> **Load unpacked** -> pick the `extension/` folder.

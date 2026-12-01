@@ -29,3 +29,22 @@ const md = win.__yravgOrcaFormat.formatBrowserAnnotationsAsMarkdown(
 )
 assert.match(md, /make it blue/)
 console.log('ok')
+
+// Linked feedback items (extension/feedback.js): #N links, one comment on several elements.
+vm.runInNewContext(read('feedback.js'), { window: win })
+const FB = win.__yravgFeedback
+assert.deepEqual([...FB.refsIn('like #2 and #10, not #2 again')], [2, 10])
+const p2 = { ...payload, target: { ...payload.target, selector: 'button.save', tagName: 'button', textSnippet: 'Save' } }
+const fb = FB.formatFeedback([
+  { id: 'a', n: 1, comment: 'make these like #3', intent: 'change', targets: [payload, p2] },
+  { id: 'b', n: 3, comment: '', intent: 'context', targets: [p2] }
+], win.__yravgOrcaFormat)
+assert.match(fb, /^## Design Feedback: /)
+assert.match(fb, /### 1\. div "Hello" \(\+1 more\)/)
+assert.match(fb, /\*\*Refers to:\*\*\n- #3: button "Save", `button\.save`/)
+assert.match(fb, /\*\*Applies to 2 elements:\*\*/)
+assert.match(fb, /#### 1b\. button "Save"/)
+assert.equal(fb.match(/make these like #3/g).length, 1) // comment written once, not per element
+assert.match(fb, /### 3\. button "Save"\n\*\*Intent:\*\* context\n\*\*Feedback:\*\* _\(reference only/)
+assert.equal(FB.formatFeedback([], win.__yravgOrcaFormat), '')
+console.log('feedback ok')

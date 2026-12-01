@@ -352,5 +352,5 @@ function formatDiagnostics(payload                    )           {
   return lines
 }
 
-window.__yravgOrcaFormat = { formatGrabPayloadAsText: formatGrabPayloadAsText, formatBrowserAnnotationsAsMarkdown: formatBrowserAnnotationsAsMarkdown };
+window.__yravgOrcaFormat = { formatGrabPayloadAsText, formatBrowserAnnotationsAsMarkdown, annotationElementLabel, formatDiagnostics, formatPageHeading, inlineText, inlineCode };
 })();

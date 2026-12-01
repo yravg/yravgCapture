@@ -20,8 +20,21 @@
   let mode = 'annotate';
   let armed = false;
   let scrollOn = true; // wheel passes through the Orca overlay to the page
-  const annotations = [];
-  try { chrome.storage.local.get(['mode', 'scroll'], (v) => { if (MODES[v.mode]) mode = v.mode; if (v.scroll === false) scrollOn = false; paint(); }); } catch (e) {}
+  const FB = window.__yravgFeedback;
+  // Items persist across reloads and tabs. n is stable (never reused until Clear) so `#N` links stay valid.
+  let items = [];
+  let nextN = 1;
+  let panelOpen = false;
+  let draft = null; // composer state kept while a sub-pick (+ Element / Refer) runs
+  const save = () => { try { chrome.storage.local.set({ items, nextN }); } catch (e) { toast('Could not save items'); } };
+  try {
+    chrome.storage.local.get(['mode', 'scroll', 'items', 'nextN'], (v) => {
+      if (MODES[v.mode]) mode = v.mode; if (v.scroll === false) scrollOn = false;
+      if (Array.isArray(v.items)) items = v.items; if (v.nextN) nextN = v.nextN;
+      paint();
+    });
+    chrome.storage.onChanged.addListener((c) => { if (c.items) { items = c.items.newValue || []; if (c.nextN) nextN = c.nextN.newValue || 1; paint(); } });
+  } catch (e) {}
 
   const host = document.createElement('div');
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:0;top:0;';
@@ -45,6 +58,16 @@
     .draw{position:fixed;inset:0;background:#000}.draw canvas{position:absolute;left:0;top:0;width:100vw;height:100vh;cursor:crosshair}
     .dtools{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:2px;background:#131311;border:1px solid #3a372f;border-radius:10px;padding:4px;color:#e8e2d2}
     .dtools .on{background:#26231d}
+    .panel{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);width:min(520px,calc(100vw - 24px));max-height:50vh;overflow:auto;background:#131311;color:#e8e2d2;border:1px solid #3a372f;border-radius:10px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.45);font-size:13px}
+    .panel .it{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:start;padding:7px 6px;border-bottom:1px solid #26231d}
+    .panel .it:last-child{border-bottom:0} .panel .n{color:#ff6b1a;font-weight:700} .panel .acts{display:flex;gap:0}
+    .panel .acts button{padding:4px 7px;font-size:12px} .panel .what{color:#8d8775;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .panel .cm{white-space:pre-wrap;word-break:break-word} .panel .empty{padding:10px;color:#8d8775}
+    .composer .tg{display:flex;gap:4px;align-items:center;color:#8d8775;font-size:12px;margin-bottom:4px} .composer .tg span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .composer .tg button{padding:0 5px} .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;font-size:12px;color:#8d8775;align-items:center}
+    .chips button{padding:2px 7px;border:1px solid #3a372f;border-radius:9px;font-size:12px}
+    .flash{position:fixed;border:2px solid #ff6b1a;border-radius:4px;background:rgba(255,107,26,.15);pointer-events:none}
+    .flash b{position:absolute;left:-2px;top:-20px;background:#ff6b1a;color:#131311;font:700 11px/18px system-ui;padding:0 5px;border-radius:4px}
   </style><div class="bar"></div>`;
   const bar = root.querySelector('.bar');
   const $ = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -68,19 +91,26 @@
     bar.innerHTML = '';
     const main = $(`<button class="main" title="${m.hint}">${svg(mode)}${armed ? 'Pick an element…' : m.label}</button>`);
     main.onclick = () => run(mode);
+    // Visible cancel: Esc never reaches the page when another app (e.g. a top panel) holds keyboard focus.
+    const stop = armed && $(`<button title="Stop picking (Esc)">Cancel</button>`);
+    if (stop) stop.onclick = () => { const d = draft; cancelPick(); if (d) composer(d); else paint(); };
     const caret = $(`<button aria-label="Choose capture mode" title="Mode"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>`);
     caret.onclick = openMenu;
     bar.append(main, caret);
+    if (stop) bar.append(stop);
     const sc = $(`<button title="Let the mouse wheel scroll the page while picking" aria-pressed="${scrollOn}">Scroll: ${scrollOn ? 'On' : 'Off'}</button>`);
     sc.onclick = () => { scrollOn = !scrollOn; try { chrome.storage.local.set({ scroll: scrollOn }); } catch (e) {} paint(); };
     bar.append(sc);
-    if (annotations.length) {
-      const c = $(`<button title="Copy all annotations">Copy <span class="badge">${annotations.length}</span></button>`);
-      c.onclick = () => copy(F.formatBrowserAnnotationsAsMarkdown(annotations, { includeDiagnostics: true }));
-      const x = $(`<button title="Clear annotations" aria-label="Clear annotations">Clear</button>`);
-      x.onclick = () => { annotations.length = 0; paint(); };
-      bar.append($('<span class="sep"></span>'), c, x);
+    if (items.length) {
+      const list = $(`<button title="Show stored items" aria-expanded="${panelOpen}">Items <span class="badge">${items.length}</span></button>`);
+      list.onclick = () => { panelOpen = !panelOpen; paint(); };
+      const c = $(`<button title="Copy all items as Markdown">Copy</button>`);
+      c.onclick = () => copy(FB.formatFeedback(items, F));
+      const x = $(`<button title="Delete all stored items" aria-label="Clear items">Clear</button>`);
+      x.onclick = () => { if (!confirm(`Delete all ${items.length} items? This cannot be undone.`)) return; items = []; nextN = 1; panelOpen = false; save(); paint(); };
+      bar.append($('<span class="sep"></span>'), list, c, x);
     }
+    renderPanel();
     const close = $(`<button aria-label="Close yravgCapture" title="Close">✕</button>`);
     close.onclick = destroy;
     bar.append($('<span class="sep"></span>'), close);
@@ -88,6 +118,7 @@
 
   function openMenu() {
     if (root.querySelector('.menu')) return remove('.menu');
+    panelOpen = false; remove('.panel');
     const m = $('<div class="menu" role="menu"></div>');
     for (const k of Object.keys(MODES)) {
       const b = $(`<button role="menuitem" class="${k === mode ? 'on' : ''}">${svg(k)}${MODES[k].hint}<span class="k">${MODES[k].key}</span></button>`);
@@ -104,7 +135,7 @@
 
   async function run(k) {
     remove('.menu');
-    cancelPick();
+    cancelPick(); draft = null;
     setMode(k);
     if (k === 'annotate' || k === 'grab') await startPick(k);
     else if (k === 'draw') await startDraw();
@@ -116,19 +147,27 @@
   let onResult = null;
   const cancelPick = () => { document.dispatchEvent(new CustomEvent('yravg-orca-cancel')); if (onResult) document.removeEventListener('yravg-orca-result', onResult); onResult = null; armed = false; remove('.composer'); };
 
-  async function startPick(kind) {
+  // onPick: sub-pick for an open composer (+ Element / Refer); gets the payload, or null on cancel.
+  async function startPick(kind, onPick) {
     onResult = (ev) => {
       document.removeEventListener('yravg-orca-result', onResult); onResult = null; armed = false;
       let r; try { r = JSON.parse(ev.detail); } catch (e) { r = { __error: 'bad result' }; }
-      if (r.__orcaCancelled) return paint();
-      if (r.__error) { toast(r.__error === 'cancelled' ? 'Cancelled' : 'Capture failed: ' + r.__error); return paint(); }
-      const payload = r.payload || r;
-      if (kind === 'grab' && !r.__orcaContextMenu) { copy(F.formatGrabPayloadAsText(payload)); document.dispatchEvent(new CustomEvent('yravg-orca-cancel')); return paint(); }
-      composer(payload);
+      if (r.__orcaCancelled || r.__error) {
+        if (r.__error) toast(r.__error === 'cancelled' ? 'Cancelled' : 'Capture failed: ' + r.__error);
+        return onPick ? onPick(null) : paint();
+      }
+      const payload = { ...(r.payload || r), screenshot: null };
+      delete payload.__orcaContextMenu;
+      if (onPick) return onPick(payload);
+      if (kind === 'grab' && !r.__orcaContextMenu) {
+        newItem({ comment: '', intent: 'context', targets: [payload] }); // grabs are stored too, so later items can refer to them
+        copy(F.formatGrabPayloadAsText(payload)); document.dispatchEvent(new CustomEvent('yravg-orca-cancel')); return paint();
+      }
+      composer({ comment: '', intent: 'fix', targets: [payload] });
     };
     document.addEventListener('yravg-orca-result', onResult);
     const r = await call({ type: 'arm' });
-    if (!r.ok) { document.removeEventListener('yravg-orca-result', onResult); onResult = null; return toast('Cannot run on this page'); }
+    if (!r.ok) { document.removeEventListener('yravg-orca-result', onResult); onResult = null; toast('Cannot run on this page'); return onPick && onPick(null); }
     armed = true;
     raise();
     paint();
@@ -158,26 +197,123 @@
   }
   window.addEventListener('wheel', onWheel, { capture: true, passive: false });
 
-  function composer(payload) {
-    const t = payload.target, rc = t.rectViewport;
-    const el = $(`<div class="composer"><div class="lbl"></div><textarea placeholder="What should change? (Ctrl+Enter to add)" autofocus></textarea>
-      <div class="row"><select aria-label="Intent"><option>fix</option><option>change</option><option>question</option><option>approve</option></select>
-      <button class="primary">Add</button><button class="cancel">Cancel</button></div></div>`);
-    el.querySelector('.lbl').textContent = `${t.tagName} · ${t.selector}`;
-    el.style.left = Math.max(8, Math.min(innerWidth - 316, rc.x)) + 'px';
-    el.style.top = Math.max(8, Math.min(innerHeight - 190, rc.y + rc.height + 8)) + 'px';
-    const ta = el.querySelector('textarea');
+  function newItem(fields) {
+    const it = { id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n: nextN++, createdAt: new Date().toISOString(), ...fields };
+    items.push(it); save();
+    return it;
+  }
+  const itemLabel = (it) => `${F.annotationElementLabel(it.targets[0])}${it.targets.length > 1 ? ` (+${it.targets.length - 1} more)` : ''}`;
+
+  // d = { id? (editing), comment, intent, targets: [payload] }. One comment, one or more elements.
+  function composer(d) {
+    draft = d;
+    remove('.composer');
+    const rc = d.targets[d.targets.length - 1].target.rectViewport;
+    const el = $(`<div class="composer" style="width:380px"><div class="tgs"></div>
+      <textarea placeholder="What should change? Type #N or use Refer to point at another item. (Ctrl+Enter to save)"></textarea>
+      <div class="chips"></div>
+      <div class="row" style="flex-wrap:wrap"><select aria-label="Intent">${['fix', 'change', 'question', 'approve', 'context'].map((o) => `<option${o === d.intent ? ' selected' : ''}>${o}</option>`).join('')}</select>
+      <button class="more" title="Apply this same comment to another element">+ Element</button>
+      <button class="ref" title="Pick another element to refer to (e.g. make this like that one); inserts its #N">Refer…</button>
+      <button class="primary">${d.id ? 'Save' : 'Add'}</button><button class="cancel">Cancel</button></div></div>`);
+    const ta = el.querySelector('textarea'), sel = el.querySelector('select');
+    ta.value = d.comment;
+    const sync = () => { d.comment = ta.value; d.intent = sel.value; };
+
+    const tgs = el.querySelector('.tgs');
+    d.targets.forEach((p, i) => {
+      const row = $(`<div class="tg"><span></span></div>`);
+      row.firstChild.textContent = `${d.targets.length > 1 ? String.fromCharCode(97 + (i % 26)) + '. ' : ''}${F.annotationElementLabel(p)} · ${p.target.selector}`;
+      if (d.targets.length > 1) {
+        const b = $(`<button aria-label="Remove this element from the comment" title="Remove">✕</button>`);
+        b.onclick = () => { sync(); d.targets.splice(i, 1); composer(d); };
+        row.append(b);
+      }
+      tgs.append(row);
+    });
+
+    const insertRef = (n) => {
+      const s = ta.selectionStart, pre = ta.value.slice(0, s);
+      const tok = (pre && !/\s$/.test(pre) ? ' ' : '') + '#' + n + ' ';
+      ta.value = pre + tok + ta.value.slice(ta.selectionEnd);
+      ta.focus(); ta.selectionStart = ta.selectionEnd = s + tok.length;
+    };
+    const others = items.filter((it) => it.id !== d.id).slice(-12);
+    const chips = el.querySelector('.chips');
+    if (others.length) {
+      chips.append('Refer to:');
+      for (const it of others) {
+        const b = $(`<button></button>`);
+        b.textContent = '#' + it.n; b.title = it.comment || itemLabel(it);
+        b.onclick = () => insertRef(it.n);
+        chips.append(b);
+      }
+    } else chips.remove();
+
+    // Sub-pick: hide the composer, pick one element, come back with the draft intact.
+    const subPick = (use) => { sync(); cancelPick(); startPick('sub', (p) => { if (p) use(p); composer(d); }); };
+    el.querySelector('.more').onclick = () => subPick((p) => d.targets.push(p));
+    el.querySelector('.ref').onclick = () => subPick((p) => {
+      const ref = newItem({ comment: '', intent: 'context', targets: [p] });
+      d.comment = d.comment.replace(/\s*$/, d.comment.trim() ? ' ' : '') + '#' + ref.n + ' ';
+    });
+
     const done = (add) => {
-      if (add) annotations.push({ id: 'a' + Date.now().toString(36), browserPageId: '', comment: ta.value.trim(), intent: el.querySelector('select').value, priority: 'important', createdAt: new Date().toISOString(), payload: { ...payload, screenshot: null } });
+      sync(); draft = null;
+      if (add) {
+        const fields = { comment: d.comment.trim(), intent: d.intent, targets: d.targets };
+        const it = d.id && items.find((x) => x.id === d.id);
+        if (it) { Object.assign(it, fields); save(); } else newItem(fields);
+      }
       cancelPick();
-      if (add) startPick('annotate'); else paint();
+      if (add && !d.id) startPick('annotate'); else paint();
     };
     el.querySelector('.primary').onclick = () => done(true);
     el.querySelector('.cancel').onclick = () => done(false);
     ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) done(true); if (e.key === 'Escape') done(false); });
     ta.addEventListener('keyup', (e) => e.stopPropagation());
+    el.style.left = Math.max(8, Math.min(innerWidth - 396, rc.x)) + 'px';
+    el.style.top = Math.max(8, Math.min(innerHeight - 260, rc.y + rc.height + 8)) + 'px';
     root.appendChild(el);
     ta.focus();
+  }
+
+  // ---- Stored items panel ------------------------------------------------
+  function renderPanel() {
+    remove('.panel');
+    if (!panelOpen || !items.length) return;
+    const el = $(`<div class="panel" role="list" aria-label="Stored items"></div>`);
+    for (const it of items) {
+      const row = $(`<div class="it" role="listitem"><span class="n"></span><div><div class="what"></div><div class="cm"></div></div>
+        <div class="acts"><button class="sh" title="Scroll to and highlight on this page">Show</button><button class="ed">Edit</button>
+        <button class="cp" title="Copy this item and the items it refers to">Copy</button><button class="dl" title="Delete" aria-label="Delete item ${it.n}">✕</button></div></div>`);
+      row.querySelector('.n').textContent = '#' + it.n;
+      row.querySelector('.what').textContent = `${it.intent} · ${itemLabel(it)}`;
+      row.querySelector('.cm').textContent = it.comment || '(reference only)';
+      row.querySelector('.sh').onclick = () => show(it);
+      row.querySelector('.ed').onclick = () => { panelOpen = false; cancelPick(); paint(); composer({ id: it.id, comment: it.comment, intent: it.intent, targets: [...it.targets] }); };
+      row.querySelector('.cp').onclick = () => { const refs = FB.refsIn(it.comment); copy(FB.formatFeedback(items.filter((x) => x === it || refs.includes(x.n)), F)); };
+      row.querySelector('.dl').onclick = () => { items = items.filter((x) => x !== it); save(); paint(); };
+      el.append(row);
+    }
+    root.appendChild(el);
+  }
+
+  function show(it) {
+    remove('.flash');
+    let found = 0;
+    it.targets.forEach((p, i) => {
+      let node = null; try { node = document.querySelector(p.target.selector); } catch (e) {}
+      if (!node) return;
+      if (!found++) node.scrollIntoView({ block: 'center' });
+      requestAnimationFrame(() => {
+        const r = node.getBoundingClientRect(), f = $(`<div class="flash"><b></b></div>`);
+        f.querySelector('b').textContent = '#' + it.n + (it.targets.length > 1 ? String.fromCharCode(97 + (i % 26)) : '');
+        Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+        root.appendChild(f); setTimeout(() => f.remove(), 2500);
+      });
+    });
+    if (!found) toast('Not found on this page');
   }
 
   // ---- Draw on screenshot (local; Orca's markup editor is React and not syncable) --------------
@@ -225,7 +361,7 @@
   }
 
   function destroy() { cancelPick(); host.remove(); window.removeEventListener('keydown', esc, true); window.removeEventListener('wheel', onWheel, true); delete window.__yravgCap; }
-  const esc = (e) => { if (e.key === 'Escape' && armed) { cancelPick(); paint(); } };
+  const esc = (e) => { if (e.key === 'Escape' && armed) { const d = draft; cancelPick(); if (d) composer(d); else paint(); } }; // Esc in a sub-pick returns to the composer
   window.addEventListener('keydown', esc, true);
 
   chrome.runtime.onMessage.addListener((msg) => {

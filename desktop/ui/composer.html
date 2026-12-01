@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>yravgCapture comment</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1 id="title">New feedback</h1>
+<div id="targets" aria-label="Targets"></div>
+<div class="row">
+  <button id="addEl" type="button">+ Element</button>
+  <button id="refer" type="button">Refer&hellip;</button>
+  <label class="muted">Pick by
+    <select id="pickMode" aria-label="Pick mode"><option value="control">control</option><option value="region">region</option></select>
+  </label>
+</div>
+<textarea id="comment" aria-label="Comment" placeholder="What should change? Type #N or use Refer to point at another item. (Ctrl+Enter to save)"></textarea>
+<div class="row"><label>Intent
+  <select id="intent" aria-label="Intent">
+    <option>fix</option><option>change</option><option>question</option><option>approve</option><option>context</option>
+  </select></label></div>
+<div class="row" id="chipsRow"><span class="muted">Refer to:</span><span id="chips" class="row" style="margin:0"></span></div>
+<div class="row spread">
+  <span class="muted" id="msg" role="status"></span>
+  <span><button id="cancel" type="button">Cancel</button> <button id="save" type="button" class="primary">Add</button></span>
+</div>
+<script src="common.js"></script>
+<script src="composer.js"></script>
+</body>
+</html>

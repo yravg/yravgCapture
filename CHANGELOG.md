@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- One-command install and update for Mac (`install.sh`) and Windows (`install.ps1`): clone or pull to `~/yravgCapture`, install the Claude skill, copy the extension path, open `chrome://extensions`.
+
+- Extension 1.1.2: Annotate shortcut is now Alt+Shift+A (was Alt+Shift+N). Mode menu has **Change shortcuts…** (opens Chrome's shortcut page, which saves the keys) and shows the keys actually bound. Existing installs keep the old key until changed there.
+- Extension 1.1.1: fix Copy sometimes leaving the clipboard unchanged (while showing "Copied") on pages with focus traps or their own copy handlers. Text is now set inside the copy event; Robo Capture reports a failed copy; Draw **Copy PNG** no longer awaits the image before the clipboard call.
 - Desktop 0.1.0 (`desktop/`, Tauri 2 + Rust): capture from any Windows app. Ctrl+Alt+N picks a control via UI Automation (hover highlight, click), Ctrl+Alt+R picks a screen region, Ctrl+Alt+I opens Items. Screenshot crop per target, same items model as the extension (+ Element, Refer…, `#N`, Items window with Show/Edit/Copy/Delete), "Desktop Feedback" Markdown with screenshot paths. Overlay stays above other always-on-top panels; visible Cancel button, right-click and Esc cancel. NSIS installer via `cargo tauri build`.
 - Extension: visible **Cancel** on the bar while picking (Esc never reaches the page when another app holds focus).
 - 1.1.0: Stored items. Every grab and annotation is kept (survives reload, shared across tabs) and listed in an **Items** panel with Show (scroll + highlight), Edit, Copy one, Delete. One comment can cover several elements (**+ Element**). `#N` in a comment links to item N; **Refer…** picks an element to point at ("make this like #3"). Copy uses the new `extension/feedback.js` Markdown: comment once, "Refers to" and "Applies to N elements" sections. Orca helpers `annotationElementLabel`, `formatDiagnostics`, `formatPageHeading`, `inlineText`, `inlineCode` are now exported by the sync.

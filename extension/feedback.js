@@ -48,5 +48,16 @@
     return lines.join('\n').trimEnd();
   }
 
-  window.__yravgFeedback = { formatFeedback, refsIn };
+  // Sets the data inside the copy event: no textarea selection, so page focus traps and copy handlers cannot empty it.
+  // Resolves false only when both ways fail.
+  async function copyText(text) {
+    let handled = false, ran = false;
+    const on = (e) => { e.preventDefault(); e.stopImmediatePropagation(); e.clipboardData.setData('text/plain', text); handled = true; };
+    window.addEventListener('copy', on, true);
+    try { ran = document.execCommand('copy'); } catch (e) {} finally { window.removeEventListener('copy', on, true); }
+    if (ran && handled) return true;
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
+  }
+
+  window.__yravgFeedback = { formatFeedback, refsIn, copyText };
 })();

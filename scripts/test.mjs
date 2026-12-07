@@ -48,3 +48,22 @@ assert.equal(fb.match(/make these like #3/g).length, 1) // comment written once,
 assert.match(fb, /### 3\. button "Save"\n\*\*Intent:\*\* context\n\*\*Feedback:\*\* _\(reference only/)
 assert.equal(FB.formatFeedback([], win.__yravgOrcaFormat), '')
 console.log('feedback ok')
+
+// Copy must put the text in the copy event itself: a textarea selection is lost on pages with focus traps.
+let onCopy = null, copied = null, apiText = null, execWorks = true
+const clip = { window: { addEventListener: (_, f) => { onCopy = f }, removeEventListener: () => { onCopy = null } } }
+clip.document = { execCommand: () => {
+  if (execWorks) onCopy({ preventDefault() {}, stopImmediatePropagation() {}, clipboardData: { setData: (_, v) => { copied = v } } })
+  return execWorks
+} }
+clip.navigator = { clipboard: { writeText: async (v) => { apiText = v } } }
+vm.runInNewContext(read('feedback.js'), clip)
+const { copyText } = clip.window.__yravgFeedback
+assert.equal(await copyText('hi'), true)
+assert.deepEqual([copied, apiText, onCopy], ['hi', null, null]) // listener removed, async API not needed
+execWorks = false
+assert.equal(await copyText('yo'), true)
+assert.equal(apiText, 'yo') // fallback
+clip.navigator.clipboard.writeText = async () => { throw new Error('not focused') }
+assert.equal(await copyText('no'), false) // failure is reported, never a false "Copied"
+console.log('copy ok')

@@ -372,16 +372,10 @@
 
   // --- Wire up -------------------------------------------------------------------------
   pickBtn.onclick = () => picking ? stop() : start();
-  copyBtn.onclick = () => {
+  copyBtn.onclick = async () => {
     if (!out.value) return;
-    const done = () => {
-      copyBtn.textContent = 'Copied!';
-      setTimeout(() => copyBtn.textContent = 'Copy', 1200);
-    };
-    const fallback = () => { out.select(); document.execCommand('copy'); done(); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(out.value).then(done, fallback);
-    } else fallback();
+    copyBtn.textContent = await window.__yravgFeedback.copyText(out.value) ? 'Copied!' : 'Copy blocked';
+    setTimeout(() => copyBtn.textContent = 'Copy', 1200);
   };
   closeBtn.onclick = destroy;
 

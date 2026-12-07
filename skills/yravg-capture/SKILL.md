@@ -9,7 +9,7 @@ Chrome extension in `extension/` (load unpacked at `chrome://extensions`). Click
 
 | Mode | Shortcut | Output on clipboard |
 |---|---|---|
-| Annotate | Alt+Shift+N | Markdown "Design Feedback" with your comment per element (Orca format) |
+| Annotate | Alt+Shift+A | Markdown "Design Feedback" with your comment per element (Orca format) |
 | Grab | Alt+Shift+G | "Attached browser context from <url>" text block (Orca format) |
 | Draw | Alt+Shift+D | PNG of the visible tab with pen/box marks |
 | Robo | - | `<web-capture>` JSON (original Robo Capture, for Claude Design) |

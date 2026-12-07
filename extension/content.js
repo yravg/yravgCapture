@@ -4,7 +4,7 @@
   if (window.__yravgCap) return;
   const F = window.__yravgOrcaFormat;
   const MODES = {
-    annotate: { label: 'Annotate', hint: 'Annotate page element', key: 'Alt+Shift+N' },
+    annotate: { label: 'Annotate', hint: 'Annotate page element', key: 'Alt+Shift+A' },
     grab: { label: 'Grab', hint: 'Grab page element', key: 'Alt+Shift+G' },
     draw: { label: 'Draw', hint: 'Draw on screenshot', key: 'Alt+Shift+D' },
     robo: { label: 'Robo', hint: 'Robo Capture (web-capture JSON)', key: '' }
@@ -74,16 +74,7 @@
   const remove = (sel) => root.querySelectorAll(sel).forEach((n) => n.remove());
 
   const toast = (msg) => { remove('.toast'); const t = $(`<div class="toast"></div>`); t.textContent = msg; root.appendChild(t); setTimeout(() => t.remove(), 2200); };
-  const copy = async (text) => {
-    try { await navigator.clipboard.writeText(text); return toast('Copied'); } catch (e) { /* no focus / activation: fall back */ }
-    // execCommand works without document focus when the extension holds clipboardWrite.
-    const ta = document.createElement('textarea');
-    ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-    document.documentElement.appendChild(ta); ta.select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
-    ta.remove();
-    toast(ok ? 'Copied' : 'Copy blocked by the page');
-  };
+  const copy = async (text) => toast(await FB.copyText(text) ? 'Copied' : 'Copy blocked by the page');
   const call = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, (r) => res(r || { ok: false, error: chrome.runtime.lastError?.message })));
 
   function paint() {
@@ -123,9 +114,18 @@
     for (const k of Object.keys(MODES)) {
       const b = $(`<button role="menuitem" class="${k === mode ? 'on' : ''}">${svg(k)}${MODES[k].hint}<span class="k">${MODES[k].key}</span></button>`);
       b.onclick = () => run(k);
+      b.dataset.mode = k;
       m.appendChild(b);
     }
+    const gear = $('<button role="menuitem">⚙ Change shortcuts…</button>');
+    gear.onclick = () => { remove('.menu'); call({ type: 'shortcuts' }); };
+    m.appendChild(gear);
     root.appendChild(m);
+    // show the keys actually bound in Chrome, not just the defaults
+    call({ type: 'keys' }).then((r) => r.ok && m.querySelectorAll('[data-mode]').forEach((b) => {
+      const key = r.keys['mode-' + b.dataset.mode];
+      if (key !== undefined) b.querySelector('.k').textContent = key || 'not set';
+    }));
   }
 
   function setMode(k) {
@@ -349,7 +349,7 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.t) { tool = b.dataset.t; tools.querySelectorAll('[data-t]').forEach((n) => n.classList.toggle('on', n === b)); }
       else if ('u' in b.dataset) { shapes.pop(); redraw(); }
-      else if ('c' in b.dataset) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': await blob() })]); toast('Copied screenshot'); } catch (err) { toast('Copy blocked - use Save'); } }
+      else if ('c' in b.dataset) { try { window.focus(); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob() })]); toast('Copied screenshot'); } catch (err) { toast('Copy blocked - use Save'); } }
       else if ('s' in b.dataset) { const a = document.createElement('a'); a.href = URL.createObjectURL(await blob()); a.download = 'yravg-capture-' + Date.now() + '.png'; a.click(); }
       else if ('x' in b.dataset) close();
     };

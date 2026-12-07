@@ -28,6 +28,15 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     run(reply, chrome.scripting.executeScript({ target: { tabId }, files: ['robo.js'] }).then(() => ({})));
     return true;
   }
+  // Chrome owns the bindings: read them here, edit them on its shortcuts page.
+  if (msg.type === 'keys') {
+    run(reply, chrome.commands.getAll().then((all) => ({ keys: Object.fromEntries(all.map((c) => [c.name, c.shortcut])) })));
+    return true;
+  }
+  if (msg.type === 'shortcuts') {
+    run(reply, chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }).then(() => ({})));
+    return true;
+  }
   if (msg.type === 'shot') {
     run(reply, chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: 'png' }).then((dataUrl) => ({ dataUrl })));
     return true;

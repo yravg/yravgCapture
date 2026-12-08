@@ -1,0 +1,42 @@
+name: installers
+on:
+  push:
+    paths: ['install.*', 'scripts/update.*', 'installers/**', '.github/workflows/installers.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install, then update through the scheduled-task command
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:YRAVG_CAPTURE_REPO = $env:GITHUB_WORKSPACE
+          $env:YRAVG_CAPTURE_DIR = Join-Path $env:RUNNER_TEMP 'yc'
+          Get-Content -Raw install.ps1 | Invoke-Expression   # same path as irm | iex
+          $build = Join-Path $env:YRAVG_CAPTURE_DIR 'extension\build.txt'
+          if ((Get-Content $build) -ne (git rev-parse HEAD)) { throw 'build.txt wrong after install' }
+          if (-not (Test-Path "$HOME\.claude\skills\yravg-capture\SKILL.md")) { throw 'skill missing' }
+          $task = Get-ScheduledTask yravgCaptureUpdate
+          if ($task.Triggers[0].Repetition.Interval -ne 'PT1H') { throw 'task is not hourly' }
+          git -c user.name=ci -c user.email=ci@invalid commit --allow-empty -qm next
+          $a = $task.Actions[0]
+          Start-Process $a.Execute -ArgumentList $a.Arguments -Wait
+          if ((Get-Content $build) -ne (git rev-parse HEAD)) { throw 'update did not pull' }
+          Get-Content (Join-Path $env:YRAVG_CAPTURE_DIR '.git\yravg-update.log')
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install, then update through launchd
+        run: |
+          export YRAVG_CAPTURE_REPO="$GITHUB_WORKSPACE" YRAVG_CAPTURE_DIR="$RUNNER_TEMP/yc"
+          bash install.sh
+          test "$(cat "$YRAVG_CAPTURE_DIR/extension/build.txt")" = "$(git rev-parse HEAD)"
+          git -c user.name=ci -c user.email=ci@invalid commit --allow-empty -qm next
+          launchctl kickstart -k "gui/$(id -u)/com.yravg.capture.update"
+          for i in $(seq 30); do [ "$(cat "$YRAVG_CAPTURE_DIR/extension/build.txt")" = "$(git rev-parse HEAD)" ] && break; sleep 1; done
+          cat "$HOME/Library/Logs/yravgCapture-update.log"
+          test "$(cat "$YRAVG_CAPTURE_DIR/extension/build.txt")" = "$(git rev-parse HEAD)"

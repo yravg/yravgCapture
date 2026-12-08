@@ -1,9 +1,28 @@
+// Auto-update: the updater script (scripts/update.sh|ps1) pulls and writes the commit id to build.txt.
+// When that id changes, reload so Chrome re-reads the unpacked folder. No build.txt = dev checkout, do nothing.
+const checkBuild = async () => {
+  let build;
+  try { build = (await (await fetch(chrome.runtime.getURL('build.txt'), { cache: 'no-store' })).text()).trim(); } catch (e) { return; }
+  if (!build) return;
+  const { loaded } = await chrome.storage.session.get('loaded'); // cleared by every reload / browser start
+  if (!loaded) await chrome.storage.session.set({ loaded: build });
+  else if (loaded !== build) chrome.runtime.reload();
+};
+chrome.alarms.create('build', { periodInMinutes: 1 });
+chrome.alarms.onAlarm.addListener(checkBuild);
+checkBuild();
+
 // Toolbar click / shortcut: inject the bar once, then tell it what to do.
 // Both are user gestures, so activeTab covers injection and captureVisibleTab for this tab.
 const ensure = async (tabId) => {
   const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => !!window.__yravgCap });
-  if (!result) await chrome.scripting.executeScript({ target: { tabId }, files: ['vendor/orca-format.js', 'feedback.js', 'content.js'] });
-  return !result; // true = freshly injected (bar already visible)
+  if (result) {
+    try { await chrome.tabs.sendMessage(tabId, { type: 'ping' }); return false; }
+    // bar from before an extension reload: nobody listens, so remove it and inject again
+    catch (e) { await chrome.scripting.executeScript({ target: { tabId }, func: () => { try { window.__yravgCap.destroy(); } catch (x) {} delete window.__yravgCap; } }); }
+  }
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['vendor/orca-format.js', 'feedback.js', 'content.js'] });
+  return true; // true = freshly injected (bar already visible)
 };
 const send = async (tab, msg) => {
   if (!tab?.id) return;

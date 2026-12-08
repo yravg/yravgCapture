@@ -22,24 +22,36 @@ Right-click while grabbing opens the note box too. Esc cancels. The bar remember
 ## Desktop app (any Windows app)
 `desktop/` is a Tauri app with the same items, links and Markdown for native windows: Ctrl+Alt+N picks a control, Ctrl+Alt+R a region, Ctrl+Alt+I lists items. Build the installer with `cd desktop/src-tauri && cargo tauri build`; see [desktop/README.md](desktop/README.md).
 
-## Install (Mac and Windows)
-One command clones the repo to `~/yravgCapture` (or pulls if it is there), installs the Claude skill, copies the extension path and opens `chrome://extensions`. Run the same command again to update.
+## Install (Mac and Windows), with auto-update
+Download, unzip, double-click:
 
-macOS / Linux:
+| Mac | Windows |
+|---|---|
+| [yravgCapture-Mac.zip](https://github.com/yravg/yravgCapture/raw/main/installers/yravgCapture-Mac.zip) | [yravgCapture-Windows.zip](https://github.com/yravg/yravgCapture/raw/main/installers/yravgCapture-Windows.zip) |
+
+The files are not code-signed. Mac: if macOS blocks it, System Settings -> Privacy & Security -> **Open Anyway**. Windows: if SmartScreen appears, **More info** -> **Run anyway**.
+
+Same thing from a terminal:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/yravg/yravgCapture/main/install.sh | bash
 ```
-
-Windows (PowerShell):
 ```powershell
 irm https://raw.githubusercontent.com/yravg/yravgCapture/main/install.ps1 | iex
 ```
 
-Set `YRAVG_CAPTURE_DIR` to clone somewhere else.
+The installer clones to `~/yravgCapture` (`YRAVG_CAPTURE_DIR` changes it), installs the Claude skill and schedules `scripts/update.sh` / `update.ps1` every hour (launchd on Mac, Task Scheduler on Windows).
 
-1. First time: `chrome://extensions` -> Developer mode -> **Load unpacked** -> paste the path (`~/yravgCapture/extension`). Chrome does not let a script do this step.
-2. After an update: click the reload arrow on the yravgCapture card.
-3. Click the toolbar icon. On a Mac, Alt is the Option key. Change shortcuts from the mode menu (**Change shortcuts…**) or at `chrome://extensions/shortcuts`. An already-installed copy keeps its old keys until you change them there.
+**First time only** (Chrome does not let a script do this): `chrome://extensions` -> Developer mode -> **Load unpacked** -> pick `~/yravgCapture/extension` (the path is on your clipboard). Remove any older yravgCapture card. Keep Developer mode on.
+
+After that, updates need no clicks: when the updater pulls a new commit, the extension reloads itself within a minute. A bar already open in a tab stops responding after a reload; click the toolbar icon to get a fresh one.
+
+Auto-update runs whatever is on `main`, so protect push access to this repo.
+
+Stop auto-update:
+- Mac: `launchctl bootout gui/$(id -u)/com.yravg.capture.update; rm ~/Library/LaunchAgents/com.yravg.capture.update.plist`
+- Windows: `Unregister-ScheduledTask yravgCaptureUpdate -Confirm:$false`
+
+Click the toolbar icon to start. On a Mac, Alt is the Option key. Change shortcuts from the mode menu (**Change shortcuts…**) or at `chrome://extensions/shortcuts`.
 
 Does nothing until you click the icon (`activeTab`, no host permissions). Won't run on `chrome://` pages or the Web Store.
 
@@ -53,7 +65,7 @@ node scripts/test.mjs                # parse + formatter checks
 ```
 
 - `upstream/orca/` holds the verbatim upstream files, `upstream/ORCA_SYNC.json` the pinned commit and file hashes.
-- A weekly GitHub Action (`.github/workflows/sync-orca.yml`) runs the sync and opens a PR when upstream changed. Reload the extension after merging.
+- A weekly GitHub Action (`.github/workflows/sync-orca.yml`) runs the sync and opens a PR when upstream changed. Installed copies pick it up on their own after merging.
 - If Orca refactors a file we extract from, the sync fails loudly (`upstream moved: ...`) instead of shipping a broken build.
 - Draw is local code: Orca's markup editor is React and cannot be generated. It stays small on purpose.
 

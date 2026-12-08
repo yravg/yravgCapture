@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extension 1.2.0 + installers: double-click installers (`installers/*.zip`), hourly auto-update (launchd / Task Scheduler) and the extension reloads itself when the installed copy changes (`alarms` permission).
+
 - One-command install and update for Mac (`install.sh`) and Windows (`install.ps1`): clone or pull to `~/yravgCapture`, install the Claude skill, copy the extension path, open `chrome://extensions`.
 
 - Extension 1.1.2: Annotate shortcut is now Alt+Shift+A (was Alt+Shift+N). Mode menu has **Change shortcuts…** (opens Chrome's shortcut page, which saves the keys) and shows the keys actually bound. Existing installs keep the old key until changed there.

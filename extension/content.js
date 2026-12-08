@@ -371,6 +371,9 @@
   });
 
   window.__yravgCap = { destroy };
+  // A reload (auto-update) leaves the old bar in the page with nobody listening: drop it.
+  document.querySelectorAll('[data-yravg-cap]').forEach((el) => el.remove());
+  host.dataset.yravgCap = '';
   host.popover = 'manual';
   document.documentElement.appendChild(host);
   raise();

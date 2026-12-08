@@ -52,5 +52,5 @@ After that it updates and reloads itself.
 EOF
 
 if [ "$(uname)" = "Darwin" ]; then
-  open -a "Google Chrome" "chrome://extensions" 2>/dev/null || true
+  [ -n "${CI:-}" ] || open -a "Google Chrome" "chrome://extensions" 2>/dev/null || true
 fi
